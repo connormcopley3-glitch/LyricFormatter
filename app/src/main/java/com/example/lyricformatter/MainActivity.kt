@@ -1,8 +1,10 @@
 package com.example.lyricformatter
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,8 +37,31 @@ private fun copyToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText("Formatted lyrics", text))
 }
 
+private fun openSamsungNotes(context: Context, text: String) {
+    val notesIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Formatted Lyrics")
+        putExtra(Intent.EXTRA_TITLE, "Formatted Lyrics")
+        putExtra(Intent.EXTRA_TEXT, text)
+        setPackage("com.samsung.android.app.notes")
+    }
+
+    try {
+        context.startActivity(notesIntent)
+    } catch (_: ActivityNotFoundException) {
+        val shareIntent = Intent.createChooser(
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Formatted Lyrics")
+                putExtra(Intent.EXTRA_TEXT, text)
+            },
+            "Send formatted lyrics to"
+        )
+        context.startActivity(shareIntent)
+    }
+}
+
 fun formatLyrics(input: String): String {
-    // Normalize all common line endings before splitting into stanzas.
     val normalized = input.replace("\r\n", "\n").replace("\r", "\n")
     val stanzas = normalized.split(Regex("\n\\s*\n"))
     return stanzas.mapNotNull { raw ->
@@ -46,7 +71,7 @@ fun formatLyrics(input: String): String {
                 if (index == lines.lastIndex) line.removeSuffix("/").trimEnd()
                 else if (line.endsWith("/")) line else "$line /"
             }
-            "\"${formatted.joinToString("\n")}\""
+            "\"${formatted.joinToString("\\n")}\""
         }
     }.joinToString("\n\n")
 }
@@ -59,7 +84,6 @@ fun LyricFormatterApp() {
     var status by remember { mutableStateOf("") }
     val scroll = rememberScrollState()
 
-    // Automatically pull text from the clipboard when the app opens.
     LaunchedEffect(Unit) {
         val clipboardText = readClipboard(context)
         if (clipboardText.isNotBlank()) {
@@ -73,7 +97,8 @@ fun LyricFormatterApp() {
         output = formatted
         if (formatted.isNotBlank()) {
             copyToClipboard(context, formatted)
-            status = "Formatted lyrics copied to clipboard"
+            status = "Formatted lyrics copied; opening Samsung Notes"
+            openSamsungNotes(context, formatted)
         } else {
             status = "Paste or enter lyrics first"
         }
@@ -111,7 +136,7 @@ fun LyricFormatterApp() {
                     onClick = { formatAndCopy() },
                     enabled = input.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Format & Copy") }
+                ) { Text("Format, Copy & Open Notes") }
 
                 Text("Formatted Lyrics", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
