@@ -104,10 +104,10 @@ fun LyricFormatterApp() {
         val noteTitle = if (manualTitle.isNotEmpty()) manualTitle else firstLine
 
         val lyricsToFormat = if (manualTitle.isEmpty() && firstLine.isNotEmpty()) {
-            val lines = input.replace("\\r\\n", "\\n").replace("\\r", "\\n").lines().toMutableList()
+            val lines = input.replace("\r\n", "\n").replace("\r", "\n").lines().toMutableList()
             val titleLineIndex = lines.indexOfFirst { it.trim().isNotEmpty() }
             if (titleLineIndex >= 0) lines.removeAt(titleLineIndex)
-            lines.joinToString("\\n")
+            lines.joinToString("\n")
         } else {
             input
         }
@@ -115,7 +115,7 @@ fun LyricFormatterApp() {
         val formatted = formatLyrics(lyricsToFormat)
         output = formatted
         if (noteTitle.isNotBlank()) {
-            val noteText = if (formatted.isNotBlank()) "$noteTitle\\n\\n$formatted" else noteTitle
+            val noteText = if (formatted.isNotBlank()) "$noteTitle\n\n$formatted" else noteTitle
             copyToClipboard(context, formatted)
             status = "Formatted lyrics copied; opening Samsung Notes"
             openSamsungNotes(context, noteTitle, noteText)
