@@ -6,6 +6,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -37,12 +40,12 @@ private fun copyToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText("Formatted lyrics", text))
 }
 
-private fun openSamsungNotes(context: Context, text: String) {
+private fun openSamsungNotes(context: Context, songTitle: String, noteText: String) {
     val notesIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Formatted Lyrics")
-        putExtra(Intent.EXTRA_TITLE, "Formatted Lyrics")
-        putExtra(Intent.EXTRA_TEXT, text)
+        putExtra(Intent.EXTRA_SUBJECT, songTitle)
+        putExtra(Intent.EXTRA_TITLE, songTitle)
+        putExtra(Intent.EXTRA_TEXT, noteText)
         setPackage("com.samsung.android.app.notes")
     }
 
@@ -52,10 +55,10 @@ private fun openSamsungNotes(context: Context, text: String) {
         val shareIntent = Intent.createChooser(
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Formatted Lyrics")
-                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra(Intent.EXTRA_SUBJECT, songTitle)
+                putExtra(Intent.EXTRA_TEXT, noteText)
             },
-            "Send formatted lyrics to"
+            "Send song to"
         )
         context.startActivity(shareIntent)
     }
@@ -79,6 +82,8 @@ fun formatLyrics(input: String): String {
 @Composable
 fun LyricFormatterApp() {
     val context = LocalContext.current
+    var songTitle by remember { mutableStateOf("") }
+    var artistName by remember { mutableStateOf("") }
     var input by remember { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
@@ -95,10 +100,14 @@ fun LyricFormatterApp() {
     fun formatAndCopy() {
         val formatted = formatLyrics(input)
         output = formatted
-        if (formatted.isNotBlank()) {
+        if (formatted.isNotBlank() && songTitle.isNotBlank() && artistName.isNotBlank()) {
+            val timestamp = SimpleDateFormat("MMMM d, yyyy 'at' h:mm a", Locale.getDefault()).format(Date())
+            val noteText = "$songTitle\n$artistName\n$timestamp\n\n$formatted"
             copyToClipboard(context, formatted)
             status = "Formatted lyrics copied; opening Samsung Notes"
-            openSamsungNotes(context, formatted)
+            openSamsungNotes(context, songTitle, noteText)
+        } else if (songTitle.isBlank() || artistName.isBlank()) {
+            status = "Enter the song title and artist first"
         } else {
             status = "Paste or enter lyrics first"
         }
@@ -112,6 +121,24 @@ fun LyricFormatterApp() {
             ) {
                 Text("Lyric Formatter", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Blank lines separate stanzas. Each stanza gets quotation marks; every non-final line gets a slash.")
+
+                Text("Song Information", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = songTitle,
+                    onValueChange = { songTitle = it; status = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Song title") },
+                    placeholder = { Text("Enter song title") }
+                )
+                OutlinedTextField(
+                    value = artistName,
+                    onValueChange = { artistName = it; status = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Artist") },
+                    placeholder = { Text("Enter artist name") }
+                )
 
                 Text("Lyrics", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
@@ -134,7 +161,7 @@ fun LyricFormatterApp() {
 
                 Button(
                     onClick = { formatAndCopy() },
-                    enabled = input.isNotBlank(),
+                    enabled = input.isNotBlank() && songTitle.isNotBlank() && artistName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Format, Copy & Open Notes") }
 
