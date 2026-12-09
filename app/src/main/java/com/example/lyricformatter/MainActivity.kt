@@ -95,15 +95,30 @@ fun LyricFormatterApp() {
     }
 
     fun formatAndCopy() {
-        val formatted = formatLyrics(input)
+        val firstLine = input
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
+        val manualTitle = songTitle.trim()
+        val noteTitle = if (manualTitle.isNotEmpty()) manualTitle else firstLine
+
+        val lyricsToFormat = if (manualTitle.isEmpty() && firstLine.isNotEmpty()) {
+            val lines = input.replace("\\r\\n", "\\n").replace("\\r", "\\n").lines().toMutableList()
+            val titleLineIndex = lines.indexOfFirst { it.trim().isNotEmpty() }
+            if (titleLineIndex >= 0) lines.removeAt(titleLineIndex)
+            lines.joinToString("\\n")
+        } else {
+            input
+        }
+
+        val formatted = formatLyrics(lyricsToFormat)
         output = formatted
-        if (formatted.isNotBlank() && songTitle.isNotBlank()) {
-            val noteText = "$songTitle\n\n$formatted"
+        if (noteTitle.isNotBlank()) {
+            val noteText = if (formatted.isNotBlank()) "$noteTitle\\n\\n$formatted" else noteTitle
             copyToClipboard(context, formatted)
             status = "Formatted lyrics copied; opening Samsung Notes"
-            openSamsungNotes(context, songTitle, noteText)
-        } else if (songTitle.isBlank()) {
-            status = "Enter the song title first"
+            openSamsungNotes(context, noteTitle, noteText)
         } else {
             status = "Paste or enter lyrics first"
         }
@@ -148,7 +163,7 @@ fun LyricFormatterApp() {
 
                 Button(
                     onClick = { formatAndCopy() },
-                    enabled = input.isNotBlank() && songTitle.isNotBlank(),
+                    enabled = input.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Format, Copy & Open Notes") }
 
