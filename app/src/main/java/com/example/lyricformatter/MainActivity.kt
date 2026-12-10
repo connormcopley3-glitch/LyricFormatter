@@ -123,7 +123,7 @@ fun LyricFormatterApp() {
                 ?.trim().orEmpty()
             detectedSong = normalizedLines[songHeaderIndex].trim()
                 .removePrefix("**").removeSuffix("**").trim()
-                .trim('"', '“', '”', '\\'')
+                .trim('"', '“', '”', '\'')
             normalizedLines[artistHeaderIndex] = ""
             normalizedLines[songHeaderIndex] = ""
         }
