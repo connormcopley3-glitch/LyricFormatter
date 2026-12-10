@@ -115,8 +115,8 @@ fun LyricFormatterApp() {
             val artistEnd = artistLine.indexOf("**](", artistStart)
             if (artistStart >= 3 && artistEnd > artistStart) {
                 detectedArtist = artistLine.substring(artistStart, artistEnd)
-                    .replace(Regex("""\\s+Lyrics\\s*$""", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("""\\s+"""), " ")
+                    .replace(Regex("""\s+Lyrics\s*$""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\s+"""), " ")
                     .trim()
             }
 
