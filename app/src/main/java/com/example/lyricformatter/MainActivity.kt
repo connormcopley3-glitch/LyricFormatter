@@ -99,36 +99,39 @@ fun LyricFormatterApp() {
             .lines().toMutableList()
         val manualTitle = songTitle.trim()
 
-        // Recognize AZLyrics-style Markdown headers:
-        // ## [**Maroon 5 Lyrics**](url)
-        // **"Animals"**
-        val artistHeaderIndex = normalizedLines.indexOfFirst {
-            Regex("""^\s*#{1,6}\s*\[\*\*(.+?)\*\*\]\([^)]*\)\s*$""")
-                .matches(it)
+        // Parse AZLyrics-style Markdown headers robustly, even if clipboard
+        // formatting adds whitespace or slightly changes Markdown punctuation.
+        val artistHeaderIndex = normalizedLines.indexOfFirst { line ->
+            val trimmed = line.trim()
+            trimmed.startsWith("#") && trimmed.contains("[**") &&
+                trimmed.contains("**](") && trimmed.contains(")")
         }
-        val songHeaderIndex = if (artistHeaderIndex >= 0) {
-            (artistHeaderIndex + 1 until normalizedLines.size).firstOrNull { index ->
-                normalizedLines[index].isNotBlank() &&
-                    Regex("""^\s*\*\*.+?\*\*\s*$""").matches(normalizedLines[index])
-            } ?: -1
-        } else -1
 
         var detectedArtist = ""
         var detectedSong = ""
-        if (artistHeaderIndex >= 0 && songHeaderIndex >= 0) {
-            val artistMatch = Regex("""^\s*#{1,6}\s*\[\*\*(.+?)\*\*\]\([^)]*\)\s*$""")
-                .matchEntire(normalizedLines[artistHeaderIndex])
-            detectedArtist = artistMatch?.groupValues?.get(1)
-                ?.trim()
-                ?.replace(Regex("""\s+Lyrics\s*$""", RegexOption.IGNORE_CASE), "")
-                ?.replace(Regex("""\s+"""), " ")
-                ?.trim().orEmpty()
-            detectedSong = normalizedLines[songHeaderIndex].trim()
-                .removePrefix("**").removeSuffix("**").trim()
-                .removeSurrounding("\"").removeSurrounding("“").removeSurrounding("”")
-                .removeSurrounding("'").trim()
+        if (artistHeaderIndex >= 0) {
+            val artistLine = normalizedLines[artistHeaderIndex].trim()
+            val artistStart = artistLine.indexOf("[**") + 3
+            val artistEnd = artistLine.indexOf("**](", artistStart)
+            if (artistStart >= 3 && artistEnd > artistStart) {
+                detectedArtist = artistLine.substring(artistStart, artistEnd)
+                    .replace(Regex("""\\s+Lyrics\\s*$""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\\s+"""), " ")
+                    .trim()
+            }
+
+            val songHeaderIndex = (artistHeaderIndex + 1 until normalizedLines.size)
+                .firstOrNull { index -> normalizedLines[index].isNotBlank() }
+            if (songHeaderIndex != null) {
+                val songLine = normalizedLines[songHeaderIndex].trim()
+                if (songLine.startsWith("**") && songLine.endsWith("**") && songLine.length > 4) {
+                    detectedSong = songLine.removePrefix("**").removeSuffix("**").trim()
+                        .removeSurrounding("\\\"").removeSurrounding("“").removeSurrounding("”")
+                        .removeSurrounding("'").trim()
+                    normalizedLines[songHeaderIndex] = ""
+                }
+            }
             normalizedLines[artistHeaderIndex] = ""
-            normalizedLines[songHeaderIndex] = ""
         }
 
         val firstLyricLineIndex = normalizedLines.indexOfFirst { it.isNotBlank() }
@@ -140,9 +143,9 @@ fun LyricFormatterApp() {
         }
         val noteTitle = manualTitle.ifEmpty { autoTitle }
 
-        // Remove the detected Markdown metadata; otherwise, retain the existing
-        // behavior of using the first non-empty plain-text line as the auto-title.
-        if (detectedSong.isBlank() || detectedArtist.isBlank()) {
+        // If no complete artist/song header pair was found, preserve the legacy
+        // first-line-as-title behavior, removing that line from the lyric body.
+        if (!(detectedSong.isNotBlank() && detectedArtist.isNotBlank())) {
             if (manualTitle.isEmpty() && firstLyricLineIndex >= 0) {
                 normalizedLines[firstLyricLineIndex] = ""
             }
