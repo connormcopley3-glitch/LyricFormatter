@@ -66,13 +66,16 @@ fun formatLyrics(input: String): String {
     val normalized = input.replace("\r\n", "\n").replace("\r", "\n")
     val stanzas = normalized.split(Regex("\\n\\s*\\n"))
     return stanzas.mapNotNull { raw ->
-        val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // Remove an existing stanza wrapper if formatted clipboard text is pasted again.
+        val stanza = raw.trim().removeSurrounding("\\\"").trim()
+        val lines = stanza.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) null else {
             val formatted = lines.mapIndexed { index, line ->
-                if (index == lines.lastIndex) line.removeSuffix("/").trimEnd()
-                else if (line.endsWith("/")) line else "$line /"
+                val cleanLine = line.trim()
+                if (index == lines.lastIndex) cleanLine.removeSuffix("/").trimEnd()
+                else if (cleanLine.endsWith("/")) cleanLine else "$cleanLine /"
             }
-            "\"${formatted.joinToString("\n")}\""
+            "\"\u0024{formatted.joinToString("\\n")}\""
         }
     }.joinToString("\n\n")
 }
