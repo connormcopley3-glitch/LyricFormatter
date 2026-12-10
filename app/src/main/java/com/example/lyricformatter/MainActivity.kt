@@ -95,22 +95,56 @@ fun LyricFormatterApp() {
     }
 
     fun formatAndCopy() {
-        val firstLine = input
-            .lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.isNotEmpty() }
-            .orEmpty()
+        val normalizedLines = input.replace("\r\n", "\n").replace("\r", "\n")
+            .lines().toMutableList()
         val manualTitle = songTitle.trim()
-        val noteTitle = if (manualTitle.isNotEmpty()) manualTitle else firstLine
 
-        val lyricsToFormat = if (manualTitle.isEmpty() && firstLine.isNotEmpty()) {
-            val lines = input.replace("\r\n", "\n").replace("\r", "\n").lines().toMutableList()
-            val titleLineIndex = lines.indexOfFirst { it.trim().isNotEmpty() }
-            if (titleLineIndex >= 0) lines.removeAt(titleLineIndex)
-            lines.joinToString("\n")
-        } else {
-            input
+        // Recognize AZLyrics-style Markdown headers:
+        // ## [**Maroon 5 Lyrics**](url)
+        // **"Animals"**
+        val artistHeaderIndex = normalizedLines.indexOfFirst {
+            Regex("""^\\s*#{1,6}\\s*\\[\\*\\*(.+?)\\*\\*\\]\\([^)]*\\)\\s*$""")
+                .matches(it)
         }
+        val songHeaderIndex = if (artistHeaderIndex >= 0) {
+            (artistHeaderIndex + 1 until normalizedLines.size).firstOrNull { index ->
+                normalizedLines[index].isNotBlank() &&
+                    Regex("""^\\s*\\*\\*.+?\\*\\*\\s*$""").matches(normalizedLines[index])
+            } ?: -1
+        } else -1
+
+        var detectedArtist = ""
+        var detectedSong = ""
+        if (artistHeaderIndex >= 0 && songHeaderIndex >= 0) {
+            val artistMatch = Regex("""^\\s*#{1,6}\\s*\\[\\*\\*(.+?)\\*\\*\\]\\([^)]*\\)\\s*$""")
+                .matchEntire(normalizedLines[artistHeaderIndex])
+            detectedArtist = artistMatch?.groupValues?.get(1)
+                ?.replace(Regex("""\\s+Lyrics$""", RegexOption.IGNORE_CASE), "")
+                ?.trim().orEmpty()
+            detectedSong = normalizedLines[songHeaderIndex].trim()
+                .removePrefix("**").removeSuffix("**").trim()
+                .trim('"', '“', '”', '\\'')
+            normalizedLines[artistHeaderIndex] = ""
+            normalizedLines[songHeaderIndex] = ""
+        }
+
+        val firstLyricLineIndex = normalizedLines.indexOfFirst { it.isNotBlank() }
+        val firstLyricLine = normalizedLines.getOrNull(firstLyricLineIndex)?.trim().orEmpty()
+        val autoTitle = if (detectedSong.isNotBlank() && detectedArtist.isNotBlank()) {
+            "$detectedSong - $detectedArtist"
+        } else {
+            firstLyricLine
+        }
+        val noteTitle = manualTitle.ifEmpty { autoTitle }
+
+        // Remove the detected Markdown metadata; otherwise, retain the existing
+        // behavior of using the first non-empty plain-text line as the auto-title.
+        if (detectedSong.isBlank() || detectedArtist.isBlank()) {
+            if (manualTitle.isEmpty() && firstLyricLineIndex >= 0) {
+                normalizedLines[firstLyricLineIndex] = ""
+            }
+        }
+        val lyricsToFormat = normalizedLines.joinToString("\n").trim()
 
         val formatted = formatLyrics(lyricsToFormat)
         output = formatted
