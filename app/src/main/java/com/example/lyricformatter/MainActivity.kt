@@ -64,7 +64,7 @@ private fun openSamsungNotes(context: Context, songTitle: String, noteText: Stri
 
 fun formatLyrics(input: String): String {
     val normalized = input.replace("\r\n", "\n").replace("\r", "\n")
-    val stanzas = normalized.split(Regex("\n\\s*\n"))
+    val stanzas = normalized.split(Regex("\n\s*\n"))
     return stanzas.mapNotNull { raw ->
         val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) null else {
@@ -103,23 +103,23 @@ fun LyricFormatterApp() {
         // ## [**Maroon 5 Lyrics**](url)
         // **"Animals"**
         val artistHeaderIndex = normalizedLines.indexOfFirst {
-            Regex("""^\\s*#{1,6}\\s*\\[\\*\\*(.+?)\\*\\*\\]\\([^)]*\\)\\s*$""")
+            Regex("""^\s*#{1,6}\s*\[\*\*(.+?)\*\*\]\([^)]*\)\s*$""")
                 .matches(it)
         }
         val songHeaderIndex = if (artistHeaderIndex >= 0) {
             (artistHeaderIndex + 1 until normalizedLines.size).firstOrNull { index ->
                 normalizedLines[index].isNotBlank() &&
-                    Regex("""^\\s*\\*\\*.+?\\*\\*\\s*$""").matches(normalizedLines[index])
+                    Regex("""^\s*\*\*.+?\*\*\s*$""").matches(normalizedLines[index])
             } ?: -1
         } else -1
 
         var detectedArtist = ""
         var detectedSong = ""
         if (artistHeaderIndex >= 0 && songHeaderIndex >= 0) {
-            val artistMatch = Regex("""^\\s*#{1,6}\\s*\\[\\*\\*(.+?)\\*\\*\\]\\([^)]*\\)\\s*$""")
+            val artistMatch = Regex("""^\s*#{1,6}\s*\[\*\*(.+?)\*\*\]\([^)]*\)\s*$""")
                 .matchEntire(normalizedLines[artistHeaderIndex])
             detectedArtist = artistMatch?.groupValues?.get(1)
-                ?.replace(Regex("""\\s+Lyrics$""", RegexOption.IGNORE_CASE), "")
+                ?.replace(Regex("""\s+Lyrics$""", RegexOption.IGNORE_CASE), "")
                 ?.trim().orEmpty()
             detectedSong = normalizedLines[songHeaderIndex].trim()
                 .removePrefix("**").removeSuffix("**").trim()
