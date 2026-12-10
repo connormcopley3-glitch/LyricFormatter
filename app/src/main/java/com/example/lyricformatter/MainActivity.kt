@@ -103,8 +103,8 @@ fun LyricFormatterApp() {
         // Some clipboard providers strip the Markdown link/bold syntax entirely.
         fun cleanHeaderText(value: String): String {
             return value.trim()
-                .replace(Regex("""^#+\\s*"""), "")
-                .replace(Regex("""^\\[\\*\\*|\\*\\*\\]\\([^)]*\\)$"""), "")
+                .replace(Regex("""^#+\s*"""), "")
+                .replace(Regex("""^\[\*\*|\*\*\]\([^)]*\)$"""), "")
                 .replace("**", "")
                 .trim()
         }
@@ -117,8 +117,8 @@ fun LyricFormatterApp() {
         if (firstHeaderIndex >= 0) {
             val firstHeader = cleanHeaderText(normalizedLines[firstHeaderIndex])
             val artistCandidate = firstHeader
-                .replace(Regex("""\\s+Lyrics\\s*$""", RegexOption.IGNORE_CASE), "")
-                .replace(Regex("""\\s+"""), " ")
+                .replace(Regex("""\s+Lyrics\s*$""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s+"""), " ")
                 .trim()
 
             val secondHeaderIndex = nonEmptyHeaderIndexes.firstOrNull { it > firstHeaderIndex }
@@ -129,7 +129,7 @@ fun LyricFormatterApp() {
                 val rawSongHeader = normalizedLines[secondHeaderIndex].trim()
                 val songCandidate = rawSongHeader
                     .removePrefix("**").removeSuffix("**").trim()
-                    .removeSurrounding("\\\"")
+                    .removePrefix("\"").removeSuffix("\"")
                     .removeSurrounding("'")
                     .removeSurrounding("“").removeSurrounding("”")
                     .trim()
