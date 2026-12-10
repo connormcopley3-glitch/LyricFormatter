@@ -126,7 +126,7 @@ fun LyricFormatterApp() {
                 val songLine = normalizedLines[songHeaderIndex].trim()
                 if (songLine.startsWith("**") && songLine.endsWith("**") && songLine.length > 4) {
                     detectedSong = songLine.removePrefix("**").removeSuffix("**").trim()
-                        .removeSurrounding("\\\"").removeSurrounding("“").removeSurrounding("”")
+                        .removePrefix("\"").removeSuffix("\"").removeSurrounding("“").removeSurrounding("”")
                         .removeSurrounding("'").trim()
                     normalizedLines[songHeaderIndex] = ""
                 }
