@@ -99,39 +99,49 @@ fun LyricFormatterApp() {
             .lines().toMutableList()
         val manualTitle = songTitle.trim()
 
-        // Parse AZLyrics-style Markdown headers robustly, even if clipboard
-        // formatting adds whitespace or slightly changes Markdown punctuation.
-        val artistHeaderIndex = normalizedLines.indexOfFirst { line ->
-            val trimmed = line.trim()
-            trimmed.startsWith("#") && trimmed.contains("[**") &&
-                trimmed.contains("**](") && trimmed.contains(")")
+        // Handle both raw AZLyrics Markdown and clipboard plain-text conversions.
+        // Some clipboard providers strip the Markdown link/bold syntax entirely.
+        fun cleanHeaderText(value: String): String {
+            return value.trim()
+                .replace(Regex("""^#+\\s*"""), "")
+                .replace(Regex("""^\\[\\*\\*|\\*\\*\\]\\([^)]*\\)$"""), "")
+                .replace("**", "")
+                .trim()
         }
 
+        val nonEmptyHeaderIndexes = normalizedLines.indices.filter { normalizedLines[it].isNotBlank() }
+        val firstHeaderIndex = nonEmptyHeaderIndexes.firstOrNull() ?: -1
         var detectedArtist = ""
         var detectedSong = ""
-        if (artistHeaderIndex >= 0) {
-            val artistLine = normalizedLines[artistHeaderIndex].trim()
-            val artistStart = artistLine.indexOf("[**") + 3
-            val artistEnd = artistLine.indexOf("**](", artistStart)
-            if (artistStart >= 3 && artistEnd > artistStart) {
-                detectedArtist = artistLine.substring(artistStart, artistEnd)
-                    .replace(Regex("""\s+Lyrics\s*$""", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("""\s+"""), " ")
-                    .trim()
-            }
 
-            val songHeaderIndex = (artistHeaderIndex + 1 until normalizedLines.size)
-                .firstOrNull { index -> normalizedLines[index].isNotBlank() }
-            if (songHeaderIndex != null) {
-                val songLine = normalizedLines[songHeaderIndex].trim()
-                if (songLine.startsWith("**") && songLine.endsWith("**") && songLine.length > 4) {
-                    detectedSong = songLine.removePrefix("**").removeSuffix("**").trim()
-                        .removePrefix("\"").removeSuffix("\"").removeSurrounding("“").removeSurrounding("”")
-                        .removeSurrounding("'").trim()
-                    normalizedLines[songHeaderIndex] = ""
+        if (firstHeaderIndex >= 0) {
+            val firstHeader = cleanHeaderText(normalizedLines[firstHeaderIndex])
+            val artistCandidate = firstHeader
+                .replace(Regex("""\\s+Lyrics\\s*$""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\\s+"""), " ")
+                .trim()
+
+            val secondHeaderIndex = nonEmptyHeaderIndexes.firstOrNull { it > firstHeaderIndex }
+            if (artistCandidate.isNotBlank() &&
+                firstHeader.contains("Lyrics", ignoreCase = true) &&
+                secondHeaderIndex != null
+            ) {
+                val rawSongHeader = normalizedLines[secondHeaderIndex].trim()
+                val songCandidate = rawSongHeader
+                    .removePrefix("**").removeSuffix("**").trim()
+                    .removeSurrounding("\\\"")
+                    .removeSurrounding("'")
+                    .removeSurrounding("“").removeSurrounding("”")
+                    .trim()
+
+                // The next non-empty line after an artist "Lyrics" heading is the song heading.
+                if (songCandidate.isNotBlank()) {
+                    detectedArtist = artistCandidate
+                    detectedSong = songCandidate
+                    normalizedLines[firstHeaderIndex] = ""
+                    normalizedLines[secondHeaderIndex] = ""
                 }
             }
-            normalizedLines[artistHeaderIndex] = ""
         }
 
         val firstLyricLineIndex = normalizedLines.indexOfFirst { it.isNotBlank() }
@@ -143,8 +153,7 @@ fun LyricFormatterApp() {
         }
         val noteTitle = manualTitle.ifEmpty { autoTitle }
 
-        // If no complete artist/song header pair was found, preserve the legacy
-        // first-line-as-title behavior, removing that line from the lyric body.
+        // If no artist/song pair was detected, retain first-line title fallback.
         if (!(detectedSong.isNotBlank() && detectedArtist.isNotBlank())) {
             if (manualTitle.isEmpty() && firstLyricLineIndex >= 0) {
                 normalizedLines[firstLyricLineIndex] = ""
