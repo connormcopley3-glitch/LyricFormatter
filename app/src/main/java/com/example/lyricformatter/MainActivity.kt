@@ -64,7 +64,7 @@ private fun openSamsungNotes(context: Context, songTitle: String, noteText: Stri
 
 fun formatLyrics(input: String): String {
     val normalized = input.replace("\r\n", "\n").replace("\r", "\n")
-    val stanzas = normalized.split(Regex("\n\s*\n"))
+    val stanzas = normalized.split(Regex("\\n\\s*\\n"))
     return stanzas.mapNotNull { raw ->
         val lines = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) null else {
