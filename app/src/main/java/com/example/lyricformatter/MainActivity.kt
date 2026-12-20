@@ -64,6 +64,8 @@ private fun openSamsungNotes(context: Context, songTitle: String, noteText: Stri
 
 fun formatLyrics(input: String): String {
     val normalized = input.replace("\r\n", "\n").replace("\r", "\n")
+        // Remove square-bracketed labels and annotations, including the brackets.
+        .replace(Regex("""\[[^\]]*]"""), "")
     val stanzas = normalized.split(Regex("\\n\\s*\\n"))
     return stanzas.mapNotNull { raw ->
         // Remove an existing stanza wrapper if formatted clipboard text is pasted again.
@@ -183,7 +185,7 @@ fun LyricFormatterApp() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Lyric Formatter", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Blank lines separate stanzas. Each stanza gets quotation marks; every non-final line gets a slash.")
+                Text("Blank lines separate stanzas. Bracketed text is removed. Each stanza gets quotation marks; every non-final line gets a slash.")
 
                 OutlinedTextField(
                     value = songTitle,
