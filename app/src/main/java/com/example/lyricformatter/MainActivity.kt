@@ -38,12 +38,27 @@ private fun copyToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText("Formatted lyrics", text))
 }
 
+private fun escapeHtml(text: String): String {
+    return text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+}
+
 private fun openSamsungNotes(context: Context, songTitle: String, noteText: String) {
+    // Send plain text for compatibility and HTML as an optional styled alternative.
+    // Samsung Notes may choose to ignore the HTML styling depending on its version.
+    val htmlText = "<html><body style=\"font-size:9pt; text-align:center; white-space:pre-wrap;\">" +
+        escapeHtml(noteText) + "</body></html>"
+
     val notesIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, songTitle)
         putExtra(Intent.EXTRA_TITLE, songTitle)
         putExtra(Intent.EXTRA_TEXT, noteText)
+        putExtra(Intent.EXTRA_HTML_TEXT, htmlText)
         setPackage("com.samsung.android.app.notes")
     }
 
@@ -55,6 +70,7 @@ private fun openSamsungNotes(context: Context, songTitle: String, noteText: Stri
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, songTitle)
                 putExtra(Intent.EXTRA_TEXT, noteText)
+                putExtra(Intent.EXTRA_HTML_TEXT, htmlText)
             },
             "Send song to"
         )
